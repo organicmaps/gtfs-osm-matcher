@@ -531,6 +531,8 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
             onClick={handleUnmatchedOsmClick} />;
 
     const gtfsTS = new Date(reportData.gtfsTimeStamp).toUTCString();
+    const coveredRegions = feedRegion?.coverageRegions ?? [];
+    const coveredRegionsText = coveredRegions.join(', ');
     return (<div>
         <h2 className={"report-header"}>{reportRegion}</h2>
         {indexError && <div className={"report-load-error"} role={"alert"}>{indexError}</div>}
@@ -555,9 +557,12 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
                 <dt>Home region</dt>
                 <dd>{feedRegion.home}</dd>
             </>}
-            {!!feedRegion?.coverageRegions?.length && <>
+            {coveredRegions.length > 0 && <>
                 <dt>Covered regions</dt>
-                <dd>{feedRegion.coverageRegions.join(', ')}</dd>
+                <dd>{coveredRegions.length > 5 ? <details>
+                    <summary>{coveredRegions.length} regions</summary>
+                    <div>{coveredRegionsText}</div>
+                </details> : coveredRegionsText}</dd>
             </>}
         </dl>
     </div>)

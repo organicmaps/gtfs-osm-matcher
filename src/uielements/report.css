@@ -53,6 +53,9 @@
     font-size: 0.8em;
     overflow-wrap: anywhere;
 }
+.match-report-meta summary {
+    cursor: pointer;
+}
 
 /* A report this build could not read. Loud on purpose: the alternative is a map that
    looks like a region with no stops. */
