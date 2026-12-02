@@ -39,14 +39,19 @@
 .match-dataset-count {
     padding-inline-start: 0.5em;
 }
-.match-report-meta label {
+.match-report-meta {
+    margin: 0.5em 0 0;
+}
+.match-report-meta dt {
     font-weight: bold;
 }
-.match-report-meta .section {
+.match-report-meta dt:not(:first-child) {
     margin-top: 0.5em;
 }
-.match-report-meta .ts-value {
+.match-report-meta dd {
+    margin: 0;
     font-size: 0.8em;
+    overflow-wrap: anywhere;
 }
 
 /* A report this build could not read. Loud on purpose: the alternative is a map that

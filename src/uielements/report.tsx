@@ -13,6 +13,7 @@ import { OsmMatchesSwitch } from "./switch";
 import { loadUnmatchedOsmStops } from "../services/osmIndex";
 import type { OsmIndexRow } from "../services/osmIndex";
 import type { Group, IndexRow } from "../services/matchIndex";
+import type { FeedRegion } from "./region-tree";
 
 var shouldUpdateBoundsSignal = {
     value: false
@@ -121,8 +122,9 @@ function buildFeatureCollection(rows: IndexRow[], anchored: boolean,
 type MatchReportProps = {
     reportRegion: string;
     reportData: Report;
+    feedRegion?: FeedRegion;
 }
-export function MatchReport({ reportRegion, reportData }: MatchReportProps) {
+export function MatchReport({ reportRegion, reportData, feedRegion }: MatchReportProps) {
     const { selection, selectionSource, updateSelection } = useContext(SelectionContext);
     const map = useContext(MapContext)?.map;
 
@@ -538,17 +540,26 @@ export function MatchReport({ reportRegion, reportData }: MatchReportProps) {
         {osmMatchesControl}
         {datasetControls}
         {unmatchedOsmControl}
-        <div className={"match-report-meta"}>
-            <div className={"section"}>
-                <label>GTFS source timestamp </label><div className={"ts-value"}>{gtfsTS}</div>
-            </div>
-            {reportData.dissolution && <div className={"section"}>
-                {/* Without this a feed with nothing to dissolve and a feed with the feature
-                    switched off read exactly the same on the map. */}
-                <label>Stop dissolution </label>
-                <div className={"ts-value"}>{reportData.dissolution}</div>
-            </div>}
-        </div>
+        <dl className={"match-report-meta"}>
+            {reportData.source && <>
+                <dt>GTFS source</dt>
+                <dd><a href={reportData.source} target="_blank" rel="noopener noreferrer">{reportData.source}</a></dd>
+            </>}
+            <dt>GTFS source timestamp</dt>
+            <dd>{gtfsTS}</dd>
+            {reportData.dissolution && <>
+                <dt>Stop dissolution</dt>
+                <dd>{reportData.dissolution}</dd>
+            </>}
+            {feedRegion?.home && <>
+                <dt>Home region</dt>
+                <dd>{feedRegion.home}</dd>
+            </>}
+            {!!feedRegion?.coverageRegions?.length && <>
+                <dt>Covered regions</dt>
+                <dd>{feedRegion.coverageRegions.join(', ')}</dd>
+            </>}
+        </dl>
     </div>)
 
 }
