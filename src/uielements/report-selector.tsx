@@ -78,7 +78,8 @@ export function MatchReportSelector({ onSelectReport }: MatchReportSelectorProps
                 <MatchReport
                     key={reportRegion}
                     reportRegion={reportRegion}
-                    reportData={reportData}/>
+                    reportData={reportData}
+                    feedRegion={feedRegions?.feeds?.find(feed => feed.slug === reportRegion)}/>
             </div>
         );
     }

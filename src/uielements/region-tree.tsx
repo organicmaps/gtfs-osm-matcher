@@ -23,8 +23,10 @@ export type RegionTreeData = {
     nodes: { id: string; parent?: string; leaf: boolean }[];
 };
 
+export type FeedRegion = { slug: string; home: string; coverageRegions?: string[] };
+
 export type FeedRegionsData = {
-    feeds?: { slug: string; home: string; coverageRegions?: string[] }[];
+    feeds?: FeedRegion[];
 };
 
 type Props = {
