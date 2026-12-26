@@ -1,4 +1,5 @@
 import type { RouteIndexEntry } from "./route-list";
+import { stopCoverageStatus } from "../services/stopCoverage";
 import { cls } from "./cls";
 
 type Props = { 
@@ -11,6 +12,7 @@ export function RouteMatchStatus({ route, compact = false }: Props) {
 
     const relation = route.relationMatch;
     const stops = route.stopMatch;
+    const stopStatus = stopCoverageStatus(stops);
     
     const relLabelPreface = compact ? 'Rels' : 'Rel. for variants';
     const stopLabelPreface = compact ? 'Stps' : 'Stops';
@@ -23,10 +25,11 @@ export function RouteMatchStatus({ route, compact = false }: Props) {
         ? `${relation.matchedVariants} of ${relation.totalVariants} GTFS variants matched to an OSM route relation`
         : 'Route relation coverage is unavailable in this report';
     
-    const stopsLabel = stops ? `${stopLabelPreface} ${stops.matched}/${stops.total}` : 'Stops n/a';
-    const stopsTitle = stops
-        ? `${stops.matched} of ${stops.total} distinct GTFS stops matched to OSM features` +
-            (stops.anchored == null ? '; final OSM anchor count unavailable' : `; ${stops.anchored} have a final OSM anchor`)
+    const stopsLabel = stopStatus === 'not-applicable' ? 'No passenger stops'
+        : stops ? `${stopLabelPreface} ${stops.matched}/${stops.total}` : 'Stops n/a';
+    const stopsTitle = stopStatus === 'not-applicable' ? 'This route has no passenger stops'
+        : stops ? `${stops.matched} of ${stops.total} distinct GTFS passenger stops matched to OSM features. ` +
+            (stops.anchored == null ? 'Final OSM anchor count unavailable' : `${stops.anchored} have a final OSM anchor`)
         : 'Stop match totals are unavailable in this report';
 
     return <span className={cls('route-statuses', compact && 'route-statuses--compact')}>
@@ -34,7 +37,7 @@ export function RouteMatchStatus({ route, compact = false }: Props) {
             title={relationTitle} aria-label={`${relationLabel}. ${relationTitle}`}>
             {relationLabel}
         </span>
-        <span className={cls('route-status', `route-status--${stops?.status || 'unknown'}`)}
+        <span className={cls('route-status', `route-status--${stopStatus}`)}
             title={stopsTitle} aria-label={`${stopsLabel}. ${stopsTitle}`}>
             {stopsLabel}
         </span>

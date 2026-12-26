@@ -5,6 +5,7 @@ import { RoutesMap, type FullRouteDisplayEntry } from "./routes";
 import { cls } from "./cls";
 import { getRouteVariants, type RouteVariant } from "../services/routeVariants";
 import { memoFetch } from "../services/memoFetch";
+import type { StopMatch } from "../services/stopCoverage";
 import { RouteMatchStatus } from "./route-match-status";
 
 import "./route-list.css";
@@ -19,7 +20,7 @@ export type RouteIndexEntry = {
     byteOffset: number;
     byteLength: number;
     relationMatch?: { status: 'matched' | 'partial' | 'unmatched'; matchedVariants: number; totalVariants: number };
-    stopMatch?: { status: 'matched' | 'partial' | 'unmatched'; matched: number; total: number; anchored?: number };
+    stopMatch?: StopMatch;
     modeIgnored?: boolean;
     color?: string;
 };

@@ -13,6 +13,7 @@ import { OsmMatchesSwitch } from "./switch";
 import { loadUnmatchedOsmStops } from "../services/osmIndex";
 import type { OsmIndexRow } from "../services/osmIndex";
 import type { Group, IndexRow } from "../services/matchIndex";
+import { feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
 import type { FeedRegion } from "./region-tree";
 
 var shouldUpdateBoundsSignal = {
@@ -60,12 +61,7 @@ export type Report = {
      */
     dissolution?: 'on' | 'analysis' | 'off';
 
-    matchStats: {
-        total: number;
-        matchId: number;
-        noMatch: number;
-        empty: number;
-    };
+    matchStats?: FeedMatchStats;
 
     gtfsTimeStamp: number;
 
@@ -531,6 +527,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
             onClick={handleUnmatchedOsmClick} />;
 
     const gtfsTS = new Date(reportData.gtfsTimeStamp).toUTCString();
+    const matchStats = reportData.matchStats;
     const coveredRegions = feedRegion?.coverageRegions ?? [];
     const coveredRegionsText = coveredRegions.join(', ');
     return (<div>
@@ -543,6 +540,16 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         {datasetControls}
         {unmatchedOsmControl}
         <dl className={"match-report-meta"}>
+            {matchStats && <>
+                <dt>GTFS stops</dt>
+                <dd>{matchStats.total.toLocaleString()}</dd>
+                {Boolean(matchStats.noPublicService) && <>
+                    <dt>Stops without passenger service</dt>
+                    <dd>{matchStats.noPublicService?.toLocaleString()}</dd>
+                </>}
+                <dt>Passenger stop coverage</dt>
+                <dd>{feedStopCoverage(matchStats).label}</dd>
+            </>}
             {reportData.source && <>
                 <dt>GTFS source</dt>
                 <dd><a href={reportData.source} target="_blank" rel="noopener noreferrer">{reportData.source}</a></dd>

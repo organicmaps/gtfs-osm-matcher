@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { getRouteIndex, type RouteIndexEntry } from "./route-list";
 import { getRouteVariants, type RouteVariant } from "../services/routeVariants";
+import { stopCoverageStatus } from "../services/stopCoverage";
 import { getOsmRouteGeometry } from "../services/osmRouteGeometry";
 import { RoutesMap, type FullRouteDisplayEntry } from "./routes";
 import { MapContext } from "../app";
@@ -104,7 +105,7 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
                 const relationStatus = r.relationMatch?.status;
                 if (relationStatus !== relationFilter) return false;
             }
-            if (stopFilter !== 'all' && (r.stopMatch?.status || 'unknown') !== stopFilter) return false;
+            if (stopFilter !== 'all' && stopCoverageStatus(r.stopMatch) !== stopFilter) return false;
             if (selectedModes.size > 0 && !selectedModes.has(r.routeType || 'Unknown')) return false;
             if (!q) return true;
             return (r.shortName?.toLowerCase().includes(q) ||
@@ -134,14 +135,14 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
         return [...matching].sort((a, b) => rank(a) - rank(b));
     }, [index, relationFilter, stopFilter, search, selectedModes]);
 
-    const statusCounts = (key: 'relationMatch' | 'stopMatch') => ({
-        matched: index.filter(r => r[key]?.status === 'matched').length,
-        partial: index.filter(r => r[key]?.status === 'partial').length,
-        unmatched: index.filter(r => r[key]?.status === 'unmatched').length,
-        unknown: index.filter(r => !r[key]).length,
-    });
-    const relationCounts = statusCounts('relationMatch');
-    const stopCounts = statusCounts('stopMatch');
+    type CoverageStatus = ReturnType<typeof stopCoverageStatus>;
+    const statusCounts = (status: (route: RouteIndexEntry) => CoverageStatus) => {
+        const counts = { matched: 0, partial: 0, unmatched: 0, unknown: 0, 'not-applicable': 0 };
+        for (const route of index) counts[status(route)]++;
+        return counts;
+    };
+    const relationCounts = statusCounts(r => r.relationMatch?.status ?? 'unknown');
+    const stopCounts = statusCounts(r => stopCoverageStatus(r.stopMatch));
 
     const selectedVariant = selectedVariantInx === null ? undefined :
         (variantsByRoute[expandedRoute || ''] || []).find(v => v.inx === selectedVariantInx);
@@ -353,7 +354,8 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
                         {relationCounts.unknown > 0 && ` · ${relationCounts.unknown} no data`}
                     </div>}
                     {hasStopMatchData && <div>
-                        Routes by stop coverage: {stopCounts.matched} complete · {stopCounts.partial} partial · {stopCounts.unmatched} none
+                        Routes by passenger stop coverage · {stopCounts.matched} complete · {stopCounts.partial} partial · {stopCounts.unmatched} none
+                        {stopCounts['not-applicable'] > 0 && ` · ${stopCounts['not-applicable']} with no passenger stops`}
                         {stopCounts.unknown > 0 && ` · ${stopCounts.unknown} no data`}
                     </div>}
                     <div>{index.length} routes</div>
@@ -391,9 +393,9 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
                     {hasStopMatchData && <label className="routes-tab-filter">
                         Stops <select value={stopFilter} onChange={e => setStopFilter((e.target as HTMLSelectElement).value as MatchFilter)}>
                             <option value="all">All routes</option>
-                            <option value="matched">All stops are matched</option>
-                            <option value="partial">Some stops are matched</option>
-                            <option value="unmatched">No stops are matched</option>
+                            <option value="matched">All passenger stops are matched</option>
+                            <option value="partial">Some passenger stops are matched</option>
+                            <option value="unmatched">No passenger stops are matched</option>
                         </select>
                     </label>}
                     {(hasRelationMatchData || hasStopMatchData) &&

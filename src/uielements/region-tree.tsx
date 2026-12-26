@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import { feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
 
 export type ReportRow = {
     region: string;
@@ -8,15 +9,8 @@ export type ReportRow = {
         license?: string;
     };
     gtfsDate: Date | null;
-    matched: number | undefined;
-    matchPercent: number | undefined;
     liveUpdates?: boolean;
-    matchStats?: {
-        total: number;
-        matchId: number;
-        noMatch: number;
-        empty: number;
-    };
+    matchStats?: FeedMatchStats;
 };
 
 export type RegionTreeData = {
@@ -197,14 +191,16 @@ export function RegionTree({ tree, feedRegions, reports, onSelectReport }: Props
 }
 
 function FeedCard({ report, onSelectReport }: { report: ReportRow; onSelectReport?: Props['onSelectReport'] }) {
-    const { region, info, liveUpdates, gtfsDate, matchStats, matchPercent } = report;
+    const { region, info, liveUpdates, gtfsDate, matchStats } = report;
+    const coverage = matchStats && feedStopCoverage(matchStats);
+    const matchPercent = coverage?.matchedPercent;
     const daysSinceGtfs = gtfsDate ? Math.ceil((Date.now() - gtfsDate.getTime()) / 86400000) : null;
     const dateHighlight = daysSinceGtfs === null ? '' : daysSinceGtfs <= 14 ? 'hl-green' : daysSinceGtfs <= 45 ? 'hl-yellow' : 'hl-red';
     const matchHighlight = matchPercent === undefined ? '' : matchPercent >= 85 ? 'hl-green' : matchPercent >= 75 ? 'hl-yellow' : 'hl-red';
     return <article className="region-feed">
         <div className="region-feed-heading">
             <a onClick={() => onSelectReport?.(region)} href={`#/match-report/${region}`}>{region}</a>
-            {matchStats && <span className="region-feed-stops">{matchStats.total.toLocaleString()} stops</span>}
+            {matchStats && <span className="region-feed-stops">{matchStats.total.toLocaleString()} GTFS stops</span>}
             {liveUpdates && <span className="region-feed-live">Live updates</span>}
         </div>
         <div className="region-feed-meta">
@@ -212,8 +208,8 @@ function FeedCard({ report, onSelectReport }: { report: ReportRow; onSelectRepor
                 GTFS {gtfsDate ? dateFormatter.format(gtfsDate) : 'date unavailable'}
                 {daysSinceGtfs !== null && daysSinceGtfs > 0 && ` (${daysSinceGtfs} days)`}
             </span>
-            <span className={`region-feed-highlight ${matchHighlight}`}>
-                {matchPercent !== undefined ? `${matchPercent.toFixed(0)}% matched` : 'Match unavailable'}
+            <span className={`region-feed-highlight ${matchHighlight}`} title="Passenger stop coverage">
+                {coverage?.label ?? 'Match unavailable'}
             </span>
         </div>
         {(info?.source || info?.credit || info?.license) && <details className="region-feed-details">

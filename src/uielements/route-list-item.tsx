@@ -1,6 +1,7 @@
 import type { RouteVariant } from "../services/routeVariants";
 import type { RouteIndexEntry } from "./route-list";
 import { osmFeatureUrl } from "../services/OSMData";
+import { stopCoverageStatus } from "../services/stopCoverage";
 import { cls } from "./cls";
 import { RouteMatchStatus } from "./route-match-status";
 import "./fly-to.css";
@@ -46,10 +47,12 @@ export function RouteListItem({ route, expanded, variants, variantLoading,
                                 {variant.dir != null ? ` ${variant.dir === 0 ? '\u2191' : '\u2193'}` : ''}
                             </span>
                             <span title="Scheduled stop positions on this variant">{variant.gtfsIds.length} stops</span>
-                            {variant.stopMatch && <span title={`${variant.stopMatch.total} distinct GTFS stop IDs, including alternate IDs` +
-                                (variant.stopMatch.anchored == null ? '' : `; ${variant.stopMatch.anchored} have a final OSM anchor`)}>
-                                {variant.stopMatch.matched}/{variant.stopMatch.total} stops matched
-                            </span>}
+                            {variant.stopMatch && (stopCoverageStatus(variant.stopMatch) === 'not-applicable'
+                                ? <span>No passenger stops</span>
+                                : <span title={`${variant.stopMatch.total} distinct GTFS passenger stop IDs, including alternate IDs` +
+                                    (variant.stopMatch.anchored == null ? '' : `. ${variant.stopMatch.anchored} have a final OSM anchor`)}>
+                                    {variant.stopMatch.matched}/{variant.stopMatch.total} passenger stops matched
+                                </span>)}
                             {variant.osm != null && (
                                 <a href={osmFeatureUrl(`r${variant.osm}`)} target="_blank" rel="noopener"
                                     className="route-osm-link" onClick={e => e.stopPropagation()}>

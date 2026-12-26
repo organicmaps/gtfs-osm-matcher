@@ -14,6 +14,7 @@ App  (src/app.tsx)
         │   │       ├── OsmMatchesSwitch  (src/uielements/switch.tsx)  [anchored positions; shares OsmMatchesOptionsContext with MatchReport]
         │   │       └── MatchInfo  [per selected feature]
         │   │           ├── DatasetHelp
+        │   │           ├── NoPublicServiceInfo  [pickup/drop-off restrictions and exact ID or code evidence]
         │   │           ├── MatchArrowLayer  (src/uielements/match-arrow.tsx)  [GTFS→OSM arrows on map, matched categories only]
         │   │           ├── HtmlMapMarker  (src/uielements/editor/map-marker.tsx)  [per GTFS feature, clusters only]
         │   │           ├── RouteList  (src/uielements/route-list.tsx)  [route pills + variants]

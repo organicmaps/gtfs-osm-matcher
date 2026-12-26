@@ -1,5 +1,6 @@
 import type { RouteVariant } from "../services/routeVariants";
 import { osmFeatureUrl } from "../services/OSMData";
+import { stopCoverageStatus } from "../services/stopCoverage";
 import type { RouteIndexEntry } from "./route-list";
 import { RouteMatchStatus } from "./route-match-status";
 
@@ -19,6 +20,7 @@ export function RouteInfo({ route, variants, selectedVariant }: RouteInfoProps) 
     const matchedStopIds = selectedVariant?.osmStopIds
         ? Object.entries(selectedVariant.osmStopIds).filter(([, ids]) => ids.length > 0)
         : [];
+    const variantStopMatch = selectedVariant?.stopMatch;
 
     return (
         <div className="routes-tab-info">
@@ -52,8 +54,8 @@ export function RouteInfo({ route, variants, selectedVariant }: RouteInfoProps) 
                         </span>
                     </div>
                 )}
-                {route.stopMatch?.anchored != null && <div className="routes-tab-info-item">
-                    <span className="routes-tab-info-label" title="Matched stops have OSM feature claims; anchored stops have a final OSM position">Anchored stops</span>
+                {route.stopMatch?.anchored != null && stopCoverageStatus(route.stopMatch) !== 'not-applicable' && <div className="routes-tab-info-item">
+                    <span className="routes-tab-info-label" title="Anchored stops have a final OSM position">Anchored stops</span>
                     <span className="routes-tab-info-value">{route.stopMatch.anchored}/{route.stopMatch.total}</span>
                 </div>}
                 {route.modeIgnored != null && (
@@ -98,9 +100,11 @@ export function RouteInfo({ route, variants, selectedVariant }: RouteInfoProps) 
                     </div>
                 )}
             </div>
-            {selectedVariant?.stopMatch && <div className="routes-tab-variant-match-detail">
-                Selected variant: {selectedVariant.stopMatch.matched}/{selectedVariant.stopMatch.total} distinct stop IDs matched
-                {selectedVariant.stopMatch.anchored != null && `, ${selectedVariant.stopMatch.anchored} anchored`}
+            {variantStopMatch && <div className="routes-tab-variant-match-detail">
+                Selected variant · {stopCoverageStatus(variantStopMatch) === 'not-applicable' ? 'No passenger stops' : <>
+                    {variantStopMatch.matched}/{variantStopMatch.total} distinct passenger stop IDs matched
+                    {variantStopMatch.anchored != null && `, ${variantStopMatch.anchored} anchored`}
+                </>}
             </div>}
             {matchedStopIds.length > 0 && <details className="routes-tab-stop-links">
                 <summary title="OSM features claimed by stop matching; some may be ambiguous and have no final anchor">
