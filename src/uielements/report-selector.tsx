@@ -51,10 +51,6 @@ export function MatchReportSelector({ onSelectReport }: MatchReportSelectorProps
                 new Date(gtfsTimeStamp) :
                 null;
 
-        const matchStats = report?.matchStats;
-        const matched = matchStats && (matchStats.total - matchStats.noMatch - matchStats.empty);
-        const matchPercent = matchStats?.total ? (matched ?? 0) / matchStats.total * 100 : undefined;
-
         return {
             region,
             info: { 
@@ -63,9 +59,7 @@ export function MatchReportSelector({ onSelectReport }: MatchReportSelectorProps
                 license,
             },
             gtfsDate,
-            matched,
-            matchPercent,
-            matchStats,
+            matchStats: report.matchStats,
             liveUpdates
         }
     });
