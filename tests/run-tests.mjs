@@ -1,14 +1,18 @@
 import { build } from 'esbuild';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const directory = await mkdtemp(join(tmpdir(), 'osm-tests-'));
 try {
+    const tests = (await readdir('tests')).filter(name => name.endsWith('.test.ts'));
     const outfile = join(directory, 'tests.mjs');
     await build({
-        entryPoints: ['tests/osm-export.test.ts'],
+        stdin: {
+            contents: tests.map(name => `import ${JSON.stringify('./' + name)};`).join('\n'),
+            resolveDir: join(process.cwd(), 'tests'),
+        },
         bundle: true, platform: 'node', format: 'esm', outfile,
         define: { 'import.meta.env.DEV': 'false' },
     });

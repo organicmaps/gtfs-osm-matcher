@@ -23,6 +23,13 @@
 .match-child {
     margin-left: 1.2em;
 }
+.match-subset {
+    margin-left: 1.2em;
+}
+.match-subset .match-dataset {
+    width: 9.8em;
+    white-space: normal;
+}
 .match-dataset {
     display: inline-block;
     width: 11em;

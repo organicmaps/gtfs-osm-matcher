@@ -45,10 +45,10 @@ export function ReportHelpOverlay({ onClose }: { onClose: () => void }) {
                         <li>match-generic -
                             These stops were matched to a nearby OSM stop that has no name or code to compare against.
                         </li>
-                        <li>separated-cluster -
-                            This sub-category contains matches that were successfully separated from clusters.
-
-                            At this moment cluster separation is done by distance.
+                        <li>separated from cluster -
+                            These matched stops received individual assignments based on distance
+                            or direction of travel. Select this subset to inspect them on the map.
+                            A separated stop may still have no anchor.
                         </li>
                         <li>cluster -
                             These are clusters which the tool was unable to separate.
