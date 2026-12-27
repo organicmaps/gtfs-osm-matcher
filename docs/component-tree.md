@@ -33,7 +33,8 @@ App  (src/app.tsx)
         │   │       └── MatchReport  [when report region in URL hash]  (src/uielements/report.tsx)
         │   │           ├── OsmMatchesSwitch  (src/uielements/switch.tsx)  [shared with SelectionInfo]
         │   │           ├── UnassignedOsmLayer  [osm-index-stops.tsv.gz; its own dataset checkbox, independent of the anchor switch]
-        │   │           └── StopsLayer  [all index.tsv stops in one symbol layer; sub-categories toggled via
+        │   │           └── StopsLayer  [all index.tsv stops in one symbol layer, including the separated
+        │   │               subset of matches. Sub-categories toggled via
         │   │               map.setFilter, geometry swapped via setData when the osm-matches view
         │   │               draws them at their anchored positions]
         │   │

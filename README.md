@@ -86,12 +86,12 @@ These stops were matched by name, but the GTFS ID or Code did not match.
 ### match-generic
 These stops were matched to a nearby OSM stop that has no name or code to compare against.
 
-### separated-cluster
-This sub-category contains matches that were successfully separated from clusters.
-At this moment cluster separation is done by distance.
-
-In general these features are considered matched. It's possible that stop matches were separated from the cluster incorrectly.
-To fix this type of an error add GTFS `id` or `code` to the OSM stop.
+### Separated from cluster
+When nearby stops share possible OSM matches, distance or direction of travel can
+help assign features to individual stops. The **match** count includes these stops
+once. To inspect just this subset, clear the other filters and select
+**separated from cluster**. The stop panel shows the badge alongside matching
+evidence such as **by name**. A separated stop can still lack an anchor.
 
 ### transit-hub
 These are clusters which contain one and only one OSM element

@@ -221,11 +221,14 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
         {/* No title here: DatasetHelp below prints the same string visibly. */}
         <h2>{name}{matchInfo && <span className="match-type-tag">{matchInfo.label}</span>}</h2>
 
-        {strategies.length > 0 && <div className="match-strategies">
+        {(strategies.length > 0 || properties.clusterSeparated) && <div className="match-strategies">
             {strategies.map(key => {
                 const s = STRATEGIES.find(s => s.key === key)!;
                 return <span className="match-type-tag" key={key} title={s.help}>{s.label}</span>;
             })}
+            {properties.clusterSeparated && <span className="match-type-tag" title={CATEGORIES.sep.help}>
+                {CATEGORIES.sep.label}
+            </span>}
         </div>}
 
         {/* Where the IR writes this stop, and why it writes it at its own coordinates when it

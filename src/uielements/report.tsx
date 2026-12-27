@@ -8,7 +8,7 @@ import type { FeatureCollection } from "geojson";
 import "./report.css"
 import { parseSelectionHash, useHash } from "./routing";
 import { DATA_BASE_URL } from "../config";
-import { CATEGORIES, CATEGORY_CODES, detailFileFor, parseIndex } from "../services/matchIndex";
+import { CATEGORIES, CATEGORY_CODES, detailFileFor, filterCode, parseIndex } from "../services/matchIndex";
 import { OsmMatchesSwitch } from "./switch";
 import { loadUnmatchedOsmStops } from "../services/osmIndex";
 import type { OsmIndexRow } from "../services/osmIndex";
@@ -71,15 +71,6 @@ export type Report = {
 
 }
 
-type StopLocator = {
-    type: string
-    byteStart: number
-    byteEnd: number
-    lon: number
-    lat: number
-    subcategory: string
-}
-
 /**
  * The stops, drawn either where their feed puts them or where the matcher anchored them.
  *
@@ -107,7 +98,7 @@ function buildFeatureCollection(rows: IndexRow[], anchored: boolean,
             },
             properties: {
                 gtfsStopId: r.id,
-                subcategory: r.code,
+                subcategory: filterCode(r),
                 type: r.type,
                 byteStart: r.byteStart,
                 byteEnd: r.byteEnd,
@@ -212,9 +203,10 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         const anchoredCounts: { [code: string]: number } = {};
         let anchoredTotal = 0;
         for (const r of rows) {
-            counts[r.code] = (counts[r.code] || 0) + 1;
+            const code = filterCode(r);
+            counts[code] = (counts[code] || 0) + 1;
             if (r.anchorLon !== null && r.anchorLat !== null) {
-                anchoredCounts[r.code] = (anchoredCounts[r.code] || 0) + 1;
+                anchoredCounts[code] = (anchoredCounts[code] || 0) + 1;
                 anchoredTotal++;
             }
         }
@@ -283,7 +275,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
     const featureCollection = collections(showingOsmMatches);
 
     // Range-fetch a single stop's detail object and turn it into a selection.
-    const selectStop = useCallback(async (loc: StopLocator, source: 'map-click' | 'url-hash') => {
+    const selectStop = useCallback(async (loc: IndexRow, source: 'map-click' | 'url-hash') => {
         const file = detailFileFor(loc.type);
 
         const res = await fetch(`${DATA_BASE_URL}/${reportRegion}/${file}`, {
@@ -299,10 +291,10 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         const feature = stringifyProperties({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [loc.lon, loc.lat] },
-            properties: { ...detail, lon: loc.lon, lat: loc.lat },
+            properties: { ...detail, lon: loc.lon, lat: loc.lat, clusterSeparated: loc.clusterSeparated },
         });
 
-        updateSelection({ feature, datasetName: loc.subcategory, reportRegion, idTags }, source);
+        updateSelection({ feature, datasetName: loc.code, reportRegion, idTags }, source);
     }, [reportRegion, idTags, updateSelection]);
 
     // Both ways into a selection go through the index row rather than through the drawn
@@ -313,14 +305,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         // The banner describes the attempt in progress, not every attempt since the
         // region loaded; a stale one reads as if the report itself were broken.
         setActionError(null);
-        selectStop({
-            type: row.type,
-            byteStart: row.byteStart,
-            byteEnd: row.byteEnd,
-            lon: row.lon,
-            lat: row.lat,
-            subcategory: row.code,
-        }, source).catch(e => {
+        selectStop(row, source).catch(e => {
             console.error('Could not load stop detail', row.id, e);
             setActionError(`Could not load the stop: ${e.message}`);
         });
@@ -395,7 +380,8 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         }
 
         // Make sure the stop's sub-category layer is visible.
-        updateSelectedDatasets(prev => prev[row.code] ? prev : { ...prev, [row.code]: true });
+        const code = filterCode(row);
+        updateSelectedDatasets(prev => prev[code] ? prev : { ...prev, [code]: true });
 
         selectRow(row, 'url-hash');
     }, [hashSelection?.kind, hashSelection?.id, rowsById]);
@@ -425,7 +411,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         const row = rowsById.get(selection.feature.properties?.gtfsStopId);
         let coordinates: [number, number];
         if (row) {
-            if (!selectedDatasets[row.code]) return;
+            if (!selectedDatasets[filterCode(row)]) return;
             coordinates = showingOsmMatches && row.anchorLon !== null && row.anchorLat !== null
                 ? [row.anchorLon, row.anchorLat]
                 : [row.lon, row.lat];
@@ -441,7 +427,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         element.style.color = row
             ? row.dissolutionPlanned && dissolutionApplied
                 ? DISSOLVED_COLOR
-                : CATEGORIES[row.code].color
+                : CATEGORIES[filterCode(row)].color
             : '#c23b22';
         element.setAttribute('aria-hidden', 'true');
         const marker = new Marker({ element, anchor: 'center' })
@@ -451,39 +437,43 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
 
     const anchoredShown = selectedCodes.reduce((sum, c) => sum + (anchoredCounts[c] || 0), 0);
 
-    const datasetControls = GROUPS.map(({ group, title }) => {
-        const codes = CATEGORY_CODES.filter(c => CATEGORIES[c].group === group && (counts[c] || 0) > 0);
-        if (codes.length === 0) return null;
-
-        const total = codes.reduce((s, c) => s + (counts[c] || 0), 0);
-        const allOn = codes.every(c => selectedDatasets[c]);
-        const someOn = codes.some(c => selectedDatasets[c]);
-
-        const toggleGroup = (checked: boolean) => {
+    function datasetCheckbox(codes: string[], label: string, help?: string) {
+        const total = codes.reduce((sum, code) => sum + counts[code], 0);
+        const allOn = codes.every(code => selectedDatasets[code]);
+        const someOn = codes.some(code => selectedDatasets[code]);
+        const toggle = (checked: boolean) => {
             updateSelectedDatasets(prev => {
                 const next = { ...prev };
-                codes.forEach(c => next[c] = checked);
+                codes.forEach(code => next[code] = checked);
                 return next;
             });
         };
-
         return (
-            <div className={'match-group'} key={group}>
-                <div className={'match-group-header'}>
-                    <input className={'match-dataset-select'} type={'checkbox'} checked={allOn}
-                        ref={el => { if (el) el.indeterminate = !allOn && someOn; }}
-                        onChange={e => toggleGroup((e.target as HTMLInputElement).checked)} />
-                    <span className={'match-group-title'}>{title}</span>
-                    <span className={'match-dataset-count'}>{total}</span>
-                </div>
-                {codes.map(code => (
-                    <div className={'match-child'} key={code}>
-                        <input className={'match-dataset-select'} type={'checkbox'} checked={!!selectedDatasets[code]}
-                            onChange={e => updateSelectedDatasets({ ...selectedDatasets, [code]: (e.target as HTMLInputElement).checked })} />
-                        <span className={'match-dataset'} title={CATEGORIES[code].help}>{CATEGORIES[code].label}</span>
-                        <span className={'match-dataset-count'}>{counts[code] || 0}</span>
-                    </div>
-                ))}
+            <label className={help ? 'match-child' : 'match-group-header'} title={help}>
+                <input className="match-dataset-select" type="checkbox" checked={allOn}
+                    ref={el => { if (el) el.indeterminate = !allOn && someOn; }}
+                    onChange={e => toggle(e.currentTarget.checked)} />
+                <span className={help ? 'match-dataset' : 'match-group-title'}>{label}</span>
+                <span className="match-dataset-count">{total}</span>
+            </label>
+        );
+    }
+
+    const datasetControls = GROUPS.map(({ group, title }) => {
+        const codes = CATEGORY_CODES.filter(c => CATEGORIES[c].group === group && counts[c]);
+        if (codes.length === 0) return null;
+        const matches = codes.filter(c => c === 'mat' || c === 'sep');
+        return (
+            <div className="match-group" key={group}>
+                {datasetCheckbox(codes, title)}
+                {codes.map(code => {
+                    const { label, help } = CATEGORIES[code];
+                    // The match checkbox includes its separated subset. Totals use disjoint buckets.
+                    const children = code === 'mat' ? matches : [code];
+                    return <div key={code} className={code === 'sep' && counts.mat ? 'match-subset' : ''}>
+                        {datasetCheckbox(children, label, help)}
+                    </div>;
+                })}
             </div>
         );
     });

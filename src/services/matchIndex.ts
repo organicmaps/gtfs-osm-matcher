@@ -9,9 +9,8 @@
 //
 // Only `gtfs:id`, `type`, `lon`, `lat`, `byte_start`, `byte_end` and a category column
 // are required. `status`, `line` and `search_terms` are there for reading the file by hand.
-// `strategies` is decoded, but only for its dissolution bits: the map draws from this file
-// and cannot fetch a body per stop, while the panel's strategy badges come from the detail
-// body, which names them.
+// The map reads dissolution and cluster separation from `strategies` without fetching
+// individual details. The detail body supplies the matching strategies.
 //
 // The category column is `kind` in current reports and was `status_detailed` in older
 // ones, which also folded the match strategies into it (`mid`, `mrt`, `mnm`, `nic`).
@@ -68,6 +67,7 @@ export type Category = {
 
 export const CATEGORIES: { [code: string]: Category } = {
     mat: { group: 'matched', label: 'match', color: 'green', help: 'Matched to one or more OSM features; the badges say how' },
+    sep: { group: 'matched', label: 'separated from cluster', color: '#467d18', help: 'The matcher assigned this stop its own OSM features within a cluster. It may still lack an anchor.' },
     // Older reports split a match across these four by strategy, one row each; current
     // ones use `mat` and name the strategies separately. Kept so an old report still renders.
     mid: { group: 'matched', label: 'match-id', color: 'green', help: 'Stop matched by GTFS id or code' },
@@ -75,7 +75,6 @@ export const CATEGORIES: { [code: string]: Category } = {
     mnm: { group: 'matched', label: 'match-name', color: 'green', help: 'Stop matched by name' },
     nic: { group: 'matched', label: 'name-id-conflict', color: 'green', help: 'Stop matched by name but mismatched by id' },
     gen: { group: 'matched', label: 'match-generic', color: 'green', help: 'Matched to a nearby OSM stop that has neither a name nor a code' },
-    sep: { group: 'matched', label: 'separated-cluster', color: '#467d18', help: 'Many OSM stops matched one or many GTFS stops, and were successfully separated' },
     clu: { group: 'matched', label: 'cluster', color: '#80520e', help: 'Many OSM stops matched one or many GTFS stops by name' },
     mto: { group: 'matched', label: 'many-to-one', color: '#93cf32ff', help: 'Many OSM stops matched exactly one GTFS stop by name' },
     hub: { group: 'matched', label: 'transit-hub', color: '#b5b20bff', help: 'Many OSM platforms or stops matched one station by name' },
@@ -89,6 +88,7 @@ export type IndexRow = {
     id: string
     /** The category code. */
     code: string
+    clusterSeparated: boolean
     type: string
     lon: number
     lat: number
@@ -117,7 +117,7 @@ export type IndexRow = {
 /**
  * Bits of the flag column, which the report calls `strategies` for historical reasons: the
  * on/off facts about a stop, of which several hold at once. The first seven are match
- * strategies; these two are what dissolution made of the stop.
+ * strategies. Higher bits record dissolution and cluster separation.
  *
  * Which tense they belong to is not here, because it is not a fact about the stop: the run
  * either acted on this feed or only measured it, and `matchedRegions[].dissolution` in the
@@ -129,6 +129,12 @@ export type IndexRow = {
  */
 const FLAG_DISSOLUTION_PLANNED = 1 << 7;
 const FLAG_DISSOLUTION_DECLINED = 1 << 9;
+const FLAG_CLUSTER_SEPARATED = 1 << 10;
+
+/** Give each stop one map filter bucket while keeping its match category for the panel. */
+export function filterCode(row: IndexRow): string {
+    return row.clusterSeparated ? 'sep' : row.code;
+}
 
 const REQUIRED = ['gtfs:id', 'type', 'lon', 'lat', 'byte_start', 'byte_end'];
 
@@ -206,9 +212,11 @@ export function parseIndex(tsv: string): ParsedIndex {
         const anchorLon = at['anchor_lon'] !== undefined ? parseFloat(c[at['anchor_lon']]) : NaN;
         const anchorLat = at['anchor_lat'] !== undefined ? parseFloat(c[at['anchor_lat']]) : NaN;
 
+        const code = c[at[categoryColumn]];
         rows.push({
             id: c[at['gtfs:id']],
-            code: c[at[categoryColumn]],
+            code: code === 'sep' ? 'mat' : code,
+            clusterSeparated: code === 'sep' || (flags & FLAG_CLUSTER_SEPARATED) !== 0,
             type: c[at['type']],
             lon,
             lat,
