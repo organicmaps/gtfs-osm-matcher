@@ -57,7 +57,7 @@ export function strategiesForCode(code: string): Strategy[] {
 // Category model, keyed by the index's 3-letter code. Two top-level groups
 // (matched / not-matched); the rest are sub-categories. One table, because the report's
 // checkboxes want `group` and `color` while the selection panel wants `label` and `help`,
-// and two copies of the same twelve rows drift word by word.
+// and duplicating the rows lets the two descriptions drift.
 export type Group = 'matched' | 'not-matched';
 export type Category = {
     group: Group;
@@ -80,6 +80,7 @@ export const CATEGORIES: { [code: string]: Category } = {
     mto: { group: 'matched', label: 'many-to-one', color: '#93cf32ff', help: 'Many OSM stops matched exactly one GTFS stop by name' },
     hub: { group: 'matched', label: 'transit-hub', color: '#b5b20bff', help: 'Many OSM platforms or stops matched one station by name' },
     nom: { group: 'not-matched', label: 'no-match', color: 'red', help: 'No OSM element matched' },
+    nps: { group: 'not-matched', label: 'no-public-service', color: '#006bb3', help: 'Every scheduled call prohibits both pickup and drop-off. Select a stop to see any OSM matches by ID or code.' },
     nos: { group: 'not-matched', label: 'no-osm', color: 'black', help: 'No OSM element of a compatible transport mode was found in the area' },
 };
 

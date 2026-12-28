@@ -111,6 +111,13 @@ that were not matched to any OSM element. But `no-osm`
 means that no OSM element of the appropriate type
 was found at all within 750m (1000m for rail transport) radius.
 
+### no-public-service
+
+Under **Not matched**, use **no-public-service** to show or hide stops where
+every scheduled call prohibits both pickup and drop-off. Select a blue marker
+to see the GTFS stop, routes and any OSM features matched by ID or code.
+These stops retain their GTFS coordinates and do not count toward passenger coverage.
+
 ## License
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)

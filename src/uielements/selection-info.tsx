@@ -144,7 +144,8 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
     const [loading, setLoading] = useState(false);
 
     const name = properties?.['gtfsStopName'] || properties?.['name'];
-    const noPublicService = properties.noPublicService === true;
+    // Older indexes group these stops under no-match and flag them only in the detail.
+    const noPublicService = datasetName === 'nps' || properties.noPublicService === true;
 
     //@ts-ignore
     const [lon, lat] = geometry?.coordinates || [];
@@ -206,7 +207,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
     const markersGtfs = gtfsFeatures.map((f: any, i: number) =>
         <HtmlMapMarker key={f.id} name={"gtfs " + letterCode(i)} lon={f.lon} lat={f.lat} />);
 
-    const matched = !noPublicService && !!datasetName && !['nom', 'nos'].includes(datasetName);
+    const matched = !!datasetName && CATEGORIES[datasetName]?.group === 'matched';
     const osmPoints = useMemo(() => {
         if (!matched) return [];
         const features = parseJsonSafe<OsmFeatureRef[]>(properties['osmFeatures'], []);
@@ -215,7 +216,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             .map(f => ({ lon: f.lon!, lat: f.lat! }));
     }, [properties, matched]);
 
-    const matchLabel = noPublicService ? 'No passenger service' : datasetName && CATEGORIES[datasetName]?.label;
+    const matchLabel = noPublicService ? 'No public service' : datasetName && CATEGORIES[datasetName]?.label;
     const strategies = noPublicService ? [] : strategiesOf(properties, datasetName);
 
     const matchDetails = noPublicService ? <NoPublicServiceInfo claims={properties.noPublicServiceClaims} /> : <>
@@ -353,7 +354,8 @@ function NoPublicServiceInfo({ claims }: { claims?: string }) {
     return <>
         <p>Every scheduled call prohibits both pickup and drop-off.</p>
         {matchedTags.length > 0 ? <>
-            <h4>OSM features matched by GTFS stop ID or code</h4>
+            <h4>Matched by GTFS stop ID or code</h4>
+            <p>The matcher ignores this match for passenger service and keeps the stop at its GTFS position.</p>
             <ul>
                 {matchedTags.map(([id, tag]) => <li key={id}>
                     <a href={osmFeatureUrl(id)} target="_blank" rel="noopener noreferrer">{id}</a>{' '}

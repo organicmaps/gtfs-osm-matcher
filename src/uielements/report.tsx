@@ -37,10 +37,7 @@ const GROUPS: { group: Group; title: string }[] = [
 const DISSOLVED_ICON = 'stop-dissolved';
 const DISSOLVED_COLOR = '#8b8b8b';
 
-type DatatsetsSelectonT = {
-    [key: string]: boolean
-}
-const defaultSets = { nom: true, nos: true } as DatatsetsSelectonT;
+const defaultSets = Object.fromEntries(CATEGORY_CODES.map(code => [code, CATEGORIES[code].group === 'not-matched']));
 
 export type Report = {
     region: string;
@@ -138,7 +135,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         map.fitBounds([[west, south], [east, north]], { padding: 50 });
         shouldUpdateBoundsSignal.value = false;
     }, [map, rows]);
-    const [selectedDatasets, updateSelectedDatasets] = useState<DatatsetsSelectonT>(defaultSets);
+    const [selectedDatasets, updateSelectedDatasets] = useState(defaultSets);
     // Shared with the selection panel: the same switch appears there, so the state cannot
     // live in this component's own dataset map.
     const { osmMatchesOn, setOsmMatchesAvailable } = useContext(OsmMatchesOptionsContext);
@@ -457,7 +454,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
                 </div>
                 {codes.map(code => (
                     <div className={'match-child'} key={code}>
-                        <input className={'match-dataset-select'} type={'checkbox'} checked={!!selectedDatasets[code]}
+                        <input className={'match-dataset-select'} type={'checkbox'} aria-label={CATEGORIES[code].label} checked={!!selectedDatasets[code]}
                             onChange={e => updateSelectedDatasets({ ...selectedDatasets, [code]: (e.target as HTMLInputElement).checked })} />
                         <span className={'match-dataset'} title={CATEGORIES[code].help}>{CATEGORIES[code].label}</span>
                         <span className={'match-dataset-count'}>{counts[code] || 0}</span>
@@ -528,7 +525,10 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
                 <dd>{matchStats.total.toLocaleString()}</dd>
                 {Boolean(matchStats.noPublicService) && <>
                     <dt>Stops without passenger service</dt>
-                    <dd>{matchStats.noPublicService?.toLocaleString()}</dd>
+                    <dd>
+                        {matchStats.noPublicService?.toLocaleString()}
+                        {rows.length > 0 && !counts.nps && ' (included in no-match in this report)'}
+                    </dd>
                 </>}
                 {Boolean(matchStats.ignoredPassengerStops) && <>
                     <dt>Passenger stops on ignored modes only</dt>
