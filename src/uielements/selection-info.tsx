@@ -218,10 +218,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
     const matchLabel = noPublicService ? 'No passenger service' : datasetName && CATEGORIES[datasetName]?.label;
     const strategies = noPublicService ? [] : strategiesOf(properties, datasetName);
 
-    return (<div>
-        {/* No title here: DatasetHelp below prints the same string visibly. */}
-        <h2>{name}{matchLabel && <span className="match-type-tag">{matchLabel}</span>}</h2>
-
+    const matchDetails = noPublicService ? <NoPublicServiceInfo claims={properties.noPublicServiceClaims} /> : <>
         {strategies.length > 0 && <div className="match-strategies">
             {strategies.map(key => {
                 const s = STRATEGIES.find(s => s.key === key)!;
@@ -233,13 +230,13 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             does. The osm-matches view moves a stop's marker onto its anchor, so a marker
             that did not move
             means either "anchored exactly here" or "refused" -- and only this says which. */}
-        {!noPublicService && properties['osmAnchor'] && <div className={'anchor-verdict'}>
+        {properties['osmAnchor'] && <div className={'anchor-verdict'}>
             Anchored at{' '}
             <a href={osmFeatureUrl(properties['osmAnchor'])} target={'_blank'} rel={'noreferrer'}>
                 {properties['osmAnchor']}
             </a>
         </div>}
-        {!noPublicService && properties['notAnchored'] && <div className={'anchor-verdict not-anchored'}>
+        {properties['notAnchored'] && <div className={'anchor-verdict not-anchored'}>
             <b>Not anchored</b> — {NOT_ANCHORED_REASON[properties['notAnchored']]
                 || properties['notAnchored']}
             {', so it keeps its feed position'}
@@ -249,14 +246,14 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             flipped while a stop is open rather than by going back to the dataset list and
             losing your place; here the line above it says where this stop's marker would go,
             or why it would not move. It draws nothing when the report has no anchors. */}
-        {!noPublicService && <div className={'selection-view-options'}>
+        <div className="selection-view-options">
             <OsmMatchesSwitch />
-        </div>}
+        </div>
 
         {/* Both outcomes, not just the interesting one. A panel that speaks only when a
             stop dissolves leaves silence meaning either "left whole" or "this build does
             not show it", and those are not the same answer. */}
-        {!noPublicService && properties['notDissolved'] &&
+        {properties['notDissolved'] &&
             <div className="dissolving-plan not-dissolved">
                 <div><b>Left whole</b> — considered for dissolution and declined:
                     {' '}<span title={properties['notDissolved']}>
@@ -270,7 +267,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             the stop's visits, `dissolvable` one that measured and acted on nothing — a feed
             whose report says `analysis`, which is asked for per feed rather than opted out
             of. A feed with neither says `off` and carries no marks at all. */}
-        {!noPublicService && (properties['dissolving'] || properties['dissolvable']) && (() => {
+        {(properties['dissolving'] || properties['dissolvable']) && (() => {
         const applied = !!properties['dissolving'];
         const parts = applied ? properties['dissolvesToParts'] : properties['wouldDissolveToParts'];
         return <div className={cls('dissolving-plan', !applied && 'not-applied')}>
@@ -310,11 +307,13 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
         </div>;
         })()}
 
-        {noPublicService
-            ? <NoPublicServiceInfo claims={properties.noPublicServiceClaims} />
-            : <DatasetHelp datasetName={datasetName} />}
-
+        <DatasetHelp datasetName={datasetName} />
         <MatchArrowLayer gtfsLon={lon} gtfsLat={lat} osmPoints={osmPoints} visible={matched} />
+    </>;
+
+    return (<div>
+        <h2>{name}{matchLabel && <span className="match-type-tag">{matchLabel}</span>}</h2>
+        {matchDetails}
 
         {gtfsFeatures.length === 1 && <div>
             <div>GTFS stop ID: <b>{properties.gtfsStopId}</b></div>
@@ -354,14 +353,14 @@ function NoPublicServiceInfo({ claims }: { claims?: string }) {
     return <>
         <p>Every scheduled call prohibits both pickup and drop-off.</p>
         {matchedTags.length > 0 ? <>
-            <h4>OSM features with an exact GTFS stop ID or code match</h4>
+            <h4>OSM features matched by GTFS stop ID or code</h4>
             <ul>
                 {matchedTags.map(([id, tag]) => <li key={id}>
                     <a href={osmFeatureUrl(id)} target="_blank" rel="noopener noreferrer">{id}</a>{' '}
-                    <code>{tag}</code>
+                    <code style={{ whiteSpace: 'break-spaces', overflowWrap: 'anywhere' }}>{tag}</code>
                 </li>)}
             </ul>
-        </> : <p>No OSM feature matched by exact GTFS stop ID or code.</p>}
+        </> : <p>No OSM feature matched by GTFS stop ID or code.</p>}
     </>;
 }
 

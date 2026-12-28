@@ -13,7 +13,7 @@ import { OsmMatchesSwitch } from "./switch";
 import { loadUnmatchedOsmStops } from "../services/osmIndex";
 import type { OsmIndexRow } from "../services/osmIndex";
 import type { Group, IndexRow } from "../services/matchIndex";
-import { feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
+import { feedCoverageTitle, feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
 import type { FeedRegion } from "./region-tree";
 
 var shouldUpdateBoundsSignal = {
@@ -547,7 +547,11 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
                     <dt>Stops without passenger service</dt>
                     <dd>{matchStats.noPublicService?.toLocaleString()}</dd>
                 </>}
-                <dt>Passenger stop coverage</dt>
+                {Boolean(matchStats.ignoredPassengerStops) && <>
+                    <dt>Passenger stops on ignored modes only</dt>
+                    <dd>{matchStats.ignoredPassengerStops?.toLocaleString()}</dd>
+                </>}
+                <dt>{feedCoverageTitle(matchStats)}</dt>
                 <dd>{feedStopCoverage(matchStats).label}</dd>
             </>}
             {reportData.source && <>

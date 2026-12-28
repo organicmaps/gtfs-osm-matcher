@@ -14,6 +14,7 @@ import "./route-list.css";
 import "./routes-tab.css";
 
 type MatchFilter = 'all' | 'matched' | 'partial' | 'unmatched';
+type StopFilter = MatchFilter | 'not-applicable';
 
 type RoutesTabProps = {
     reportRegion: string;
@@ -27,7 +28,7 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [relationFilter, setRelationFilter] = useState<MatchFilter>('all');
-    const [stopFilter, setStopFilter] = useState<MatchFilter>('all');
+    const [stopFilter, setStopFilter] = useState<StopFilter>('all');
     const [search, setSearch] = useState('');
     const [selectedModes, setSelectedModes] = useState<Set<string>>(new Set());
     const [expandedRoute, setExpandedRoute] = useState<string | null>(null);
@@ -354,8 +355,8 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
                         {relationCounts.unknown > 0 && ` · ${relationCounts.unknown} no data`}
                     </div>}
                     {hasStopMatchData && <div>
-                        Routes by passenger stop coverage · {stopCounts.matched} complete · {stopCounts.partial} partial · {stopCounts.unmatched} none
-                        {stopCounts['not-applicable'] > 0 && ` · ${stopCounts['not-applicable']} with no passenger stops`}
+                        Routes by stop coverage · {stopCounts.matched} complete · {stopCounts.partial} partial · {stopCounts.unmatched} none
+                        {stopCounts['not-applicable'] > 0 && ` · ${stopCounts['not-applicable']} with no eligible stops`}
                         {stopCounts.unknown > 0 && ` · ${stopCounts.unknown} no data`}
                     </div>}
                     <div>{index.length} routes</div>
@@ -391,11 +392,12 @@ export function RoutesTab({ reportRegion, active, routeOpenVersion }: RoutesTabP
                         </select>
                     </label>}
                     {hasStopMatchData && <label className="routes-tab-filter">
-                        Stops <select value={stopFilter} onChange={e => setStopFilter((e.target as HTMLSelectElement).value as MatchFilter)}>
+                        Stops <select value={stopFilter} onChange={e => setStopFilter(e.currentTarget.value as StopFilter)}>
                             <option value="all">All routes</option>
-                            <option value="matched">All passenger stops are matched</option>
-                            <option value="partial">Some passenger stops are matched</option>
-                            <option value="unmatched">No passenger stops are matched</option>
+                            <option value="matched">All stops are matched</option>
+                            <option value="partial">Some stops are matched</option>
+                            <option value="unmatched">No stops are matched</option>
+                            {stopCounts['not-applicable'] > 0 && <option value="not-applicable">No eligible stops</option>}
                         </select>
                     </label>}
                     {(hasRelationMatchData || hasStopMatchData) &&

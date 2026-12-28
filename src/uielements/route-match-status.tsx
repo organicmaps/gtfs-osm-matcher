@@ -25,10 +25,10 @@ export function RouteMatchStatus({ route, compact = false }: Props) {
         ? `${relation.matchedVariants} of ${relation.totalVariants} GTFS variants matched to an OSM route relation`
         : 'Route relation coverage is unavailable in this report';
     
-    const stopsLabel = stopStatus === 'not-applicable' ? 'No passenger stops'
+    const stopsLabel = stopStatus === 'not-applicable' ? 'No eligible stops'
         : stops ? `${stopLabelPreface} ${stops.matched}/${stops.total}` : 'Stops n/a';
-    const stopsTitle = stopStatus === 'not-applicable' ? 'This route has no passenger stops'
-        : stops ? `${stops.matched} of ${stops.total} distinct GTFS passenger stops matched to OSM features. ` +
+    const stopsTitle = stopStatus === 'not-applicable' ? 'No stops on this route are eligible for matching'
+        : stops ? `${stops.matched} of ${stops.total} distinct GTFS stops matched to OSM features. ` +
             (stops.anchored == null ? 'Final OSM anchor count unavailable' : `${stops.anchored} have a final OSM anchor`)
         : 'Stop match totals are unavailable in this report';
 

@@ -101,8 +101,8 @@ export function RouteInfo({ route, variants, selectedVariant }: RouteInfoProps) 
                 )}
             </div>
             {variantStopMatch && <div className="routes-tab-variant-match-detail">
-                Selected variant · {stopCoverageStatus(variantStopMatch) === 'not-applicable' ? 'No passenger stops' : <>
-                    {variantStopMatch.matched}/{variantStopMatch.total} distinct passenger stop IDs matched
+                Selected variant · {stopCoverageStatus(variantStopMatch) === 'not-applicable' ? 'No eligible stops' : <>
+                    {variantStopMatch.matched}/{variantStopMatch.total} distinct stop IDs matched
                     {variantStopMatch.anchored != null && `, ${variantStopMatch.anchored} anchored`}
                 </>}
             </div>}

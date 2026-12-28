@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
+import { feedCoverageTitle, feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
 
 export type ReportRow = {
     region: string;
@@ -208,7 +208,7 @@ function FeedCard({ report, onSelectReport }: { report: ReportRow; onSelectRepor
                 GTFS {gtfsDate ? dateFormatter.format(gtfsDate) : 'date unavailable'}
                 {daysSinceGtfs !== null && daysSinceGtfs > 0 && ` (${daysSinceGtfs} days)`}
             </span>
-            <span className={`region-feed-highlight ${matchHighlight}`} title="Passenger stop coverage">
+            <span className={`region-feed-highlight ${matchHighlight}`} title={matchStats && feedCoverageTitle(matchStats)}>
                 {coverage?.label ?? 'Match unavailable'}
             </span>
         </div>
