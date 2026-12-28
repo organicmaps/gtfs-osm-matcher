@@ -80,7 +80,7 @@ export const CATEGORIES: { [code: string]: Category } = {
     mto: { group: 'matched', label: 'many-to-one', color: '#93cf32ff', help: 'Many OSM stops matched exactly one GTFS stop by name' },
     hub: { group: 'matched', label: 'transit-hub', color: '#b5b20bff', help: 'Many OSM platforms or stops matched one station by name' },
     nom: { group: 'not-matched', label: 'no-match', color: 'red', help: 'No OSM element matched' },
-    nps: { group: 'not-matched', label: 'no-public-service', color: '#006bb3', help: 'Every scheduled call prohibits both pickup and drop-off. Select a stop to see any OSM matches by ID or code.' },
+    nps: { group: 'not-matched', label: 'no-public-service', color: '#996666', help: 'Every scheduled call prohibits both pickup and drop-off. Select a stop to see any OSM matches by ID or code.' },
     nos: { group: 'not-matched', label: 'no-osm', color: 'black', help: 'No OSM element of a compatible transport mode was found in the area' },
 };
 

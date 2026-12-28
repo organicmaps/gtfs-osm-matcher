@@ -114,7 +114,7 @@ was found at all within 750m (1000m for rail transport) radius.
 ### no-public-service
 
 Under **Not matched**, use **no-public-service** to show or hide stops where
-every scheduled call prohibits both pickup and drop-off. Select a blue marker
+every scheduled call prohibits both pickup and drop-off. Select a grey-red marker
 to see the GTFS stop, routes and any OSM features matched by ID or code.
 These stops retain their GTFS coordinates and do not count toward passenger coverage.
 

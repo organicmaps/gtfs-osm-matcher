@@ -64,7 +64,7 @@ export function ReportHelpOverlay({ onClose }: { onClose: () => void }) {
                             These are GTFS stops that were not matched to any OSM element.
                         </li>
                         <li>no-public-service -
-                            Every scheduled call prohibits pickup and drop-off. Select the blue marker to see
+                            Every scheduled call prohibits pickup and drop-off. Select the grey-red marker to see
                             any OSM features matched by stop ID or code and excluded from passenger matching.
                         </li>
                         <li>no-osm -
