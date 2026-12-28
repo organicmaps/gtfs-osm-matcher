@@ -13,7 +13,7 @@ import { OsmMatchesSwitch } from "./switch";
 import { loadUnmatchedOsmStops } from "../services/osmIndex";
 import type { OsmIndexRow } from "../services/osmIndex";
 import type { Group, IndexRow } from "../services/matchIndex";
-import { feedCoverageTitle, feedStopCoverage, type FeedMatchStats } from "../services/stopCoverage";
+import type { FeedMatchStats } from "../services/stopCoverage";
 import type { FeedRegion } from "./region-tree";
 
 var shouldUpdateBoundsSignal = {
@@ -507,7 +507,6 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
             onClick={handleUnmatchedOsmClick} />;
 
     const gtfsTS = new Date(reportData.gtfsTimeStamp).toUTCString();
-    const matchStats = reportData.matchStats;
     const coveredRegions = feedRegion?.coverageRegions ?? [];
     const coveredRegionsText = coveredRegions.join(', ');
     return (<div>
@@ -518,25 +517,10 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         {unassignedLayer}
         {osmMatchesControl}
         {datasetControls}
+        {Boolean(reportData.matchStats?.noPublicService) && rows.length > 0 && !counts.nps &&
+            <p>This report includes stops without passenger service in no-match.</p>}
         {unmatchedOsmControl}
         <dl className={"match-report-meta"}>
-            {matchStats && <>
-                <dt>GTFS stops</dt>
-                <dd>{matchStats.total.toLocaleString()}</dd>
-                {Boolean(matchStats.noPublicService) && <>
-                    <dt>Stops without passenger service</dt>
-                    <dd>
-                        {matchStats.noPublicService?.toLocaleString()}
-                        {rows.length > 0 && !counts.nps && ' (included in no-match in this report)'}
-                    </dd>
-                </>}
-                {Boolean(matchStats.ignoredPassengerStops) && <>
-                    <dt>Passenger stops on ignored modes only</dt>
-                    <dd>{matchStats.ignoredPassengerStops?.toLocaleString()}</dd>
-                </>}
-                <dt>{feedCoverageTitle(matchStats)}</dt>
-                <dd>{feedStopCoverage(matchStats).label}</dd>
-            </>}
             {reportData.source && <>
                 <dt>GTFS source</dt>
                 <dd><a href={reportData.source} target="_blank" rel="noopener noreferrer">{reportData.source}</a></dd>
