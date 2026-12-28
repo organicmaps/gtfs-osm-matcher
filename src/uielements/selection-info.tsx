@@ -333,7 +333,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             {markersGtfs}
         </div>}
 
-        <RouteList reportRegion={reportRegion} routeIds={routeIdList} routeTypes={routeTypes} gtfsStopIds={gtfsStopIds} showRouteMap={showRouteMap} />
+        <RouteList key={reportRegion} reportRegion={reportRegion} routeIds={routeIdList} routeTypes={routeTypes} gtfsStopIds={gtfsStopIds} showRouteMap={showRouteMap} />
 
         {!noPublicService && <>
             <div className={"edit-actions"}>

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { SelectionContext } from "../app";
 import { DATA_BASE_URL } from "../config";
 import { RoutesMap, type FullRouteDisplayEntry } from "./routes";
@@ -104,38 +104,52 @@ type RouteListProps = {
 };
 
 export function RouteList({ reportRegion, routeIds, routeTypes, gtfsStopIds, showRouteMap }: RouteListProps) {
-    const [routeIndex, setRouteIndex] = useState<RouteIndexEntry[]>([]);
     const [routesWithVariants, setRoutesWithVariants] = useState<RouteWithVariants[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [indexLoading, setIndexLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
     const [selectedVariantInx, setSelectedVariantInx] = useState<number | null>(null);
 
-    // Stable string keys so the effect only re-runs when the actual selection
-    // changes, not whenever the parent passes a new array reference.
-    const routeIdsKey = routeIds.join(',');
-    const gtfsStopIdsKey = gtfsStopIds.join(',');
-
-    useEffect(() => {
-        if (!reportRegion) return;
-
+    // Keep byte ranges paired with their feed. MatchInfo memoizes both ID lists.
+    useLayoutEffect(() => {
         let cancelled = false;
-        setIndexLoading(true);
+        setRoutesWithVariants([]);
+        setSelectedVariantInx(null);
+        setLoading(routeIds.length > 0);
+        if (!routeIds.length) {
+            setSelectedRouteId(null);
+            return;
+        }
 
-        getRouteIndex(reportRegion)
-            .then(index => {
-                if (!cancelled) {
-                    setRouteIndex(index);
-                    setIndexLoading(false);
+        async function loadRoutes() {
+            const index = await getRouteIndex(reportRegion);
+            if (cancelled) return;
+            const entries = index.filter(entry => routeIds.includes(entry.routeId));
+            const results = await Promise.all(entries.map(async entry => {
+                try {
+                    const allVariants = await getRouteVariants(
+                        reportRegion, entry.routeId, entry.byteOffset, entry.byteLength);
+                    const variants = allVariants.filter(v =>
+                        v.gtfsIds.some(id => gtfsStopIds.includes(id)) ||
+                        v.alternateGtfsIds?.some(id => gtfsStopIds.includes(id)));
+                    return variants.length ? { index: entry, variants } : null;
+                } catch (e) {
+                    if (!cancelled) console.error('Failed to load route', entry.routeId, e);
+                    return null;
                 }
-            })
-            .catch(e => {
-                console.error('Failed to load the route index', e);
-                if (!cancelled) setIndexLoading(false);
-            });
+            }));
+            if (cancelled) return;
+            const matched = results.filter(r => r !== null);
+            setRoutesWithVariants(matched);
+            setSelectedRouteId(prev => matched.some(r => r.index.routeId === prev) ? prev : null);
+        }
 
+        loadRoutes().catch(e => {
+            if (!cancelled) console.error('Failed to load the route index', e);
+        }).finally(() => {
+            if (!cancelled) setLoading(false);
+        });
         return () => { cancelled = true; };
-    }, [reportRegion]);
+    }, [reportRegion, routeIds, gtfsStopIds]);
 
     const fullRouteEntries = useMemo<FullRouteDisplayEntry[]>(() => {
         const entries = routesWithVariants.flatMap(({ index: idx, variants }) => {
@@ -158,76 +172,11 @@ export function RouteList({ reportRegion, routeIds, routeTypes, gtfsStopIds, sho
         return entries;
     }, [routesWithVariants, selectedRouteId, selectedVariantInx]);
 
-    useEffect(() => {
-        if (routeIndex.length === 0 || routeIds.length === 0) {
-            setRoutesWithVariants([]);
-            setSelectedRouteId(null);
-            setSelectedVariantInx(null);
-            setLoading(false);
-            return;
-        }
-
-        let cancelled = false;
-
-        (async () => {
-            setLoading(true);
-
-            try {
-                const entriesToFetch = routeIndex.filter(e => routeIds.includes(e.routeId));
-
-                // Parallel + cached: repeat selections resolve from cache instantly,
-                // new selections fan out concurrently instead of one-at-a-time.
-                const results = await Promise.all(
-                    entriesToFetch.map(async (entry): Promise<RouteWithVariants | null> => {
-                        const allVariants = await getRouteVariants(
-                            reportRegion, entry.routeId, entry.byteOffset, entry.byteLength);
-                        const variants = allVariants.filter(v =>
-                            v.gtfsIds.some(id => gtfsStopIds.includes(id)) ||
-                            v.alternateGtfsIds?.some(id => gtfsStopIds.includes(id)));
-                        return variants.length > 0 ? { index: entry, variants } : null;
-                    })
-                );
-
-                if (!cancelled) {
-                    const matched = results.filter((r): r is RouteWithVariants => r !== null);
-                    setRoutesWithVariants(matched);
-                    setSelectedRouteId(prev => matched.some(r => r.index.routeId === prev) ? prev : null);
-                    setSelectedVariantInx(null);
-                }
-            } catch (e) {
-                console.error('Failed to load routes', e);
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        })();
-
-        return () => { cancelled = true; };
-    }, [routeIndex, routeIdsKey, gtfsStopIdsKey, reportRegion]);
-
     const resolvedRouteIds = useMemo(() => new Set(routesWithVariants.map(r => r.index.routeId)), [routesWithVariants]);
     const unresolvedIds = useMemo(() => routeIds.filter(id => !resolvedRouteIds.has(id)), [routeIds, resolvedRouteIds]);
 
-    const stillLoading = loading || indexLoading;
-
-    if (!stillLoading && routeIds.length === 0 && !routeTypes) {
-        return null;
-    }
-
-    if (!stillLoading && routesWithVariants.length === 0 && unresolvedIds.length === 0 && !(routeTypes?.length)) {
-        return null;
-    }
-
-    const routeTypeHeader = (routeTypes?.length || 0) > 0 &&
-        <div>Gtfs route types: <b>{routeTypes}</b></div>;
-
-    if (stillLoading && routesWithVariants.length === 0) {
-        return <div>
-            {routeTypeHeader}
-            {routeIds.length > 0 && <div><b>Routes: </b>
-                {routeIds.map(id => <span key={id} className="route-pill route-pill--loading">{id}</span>)}
-            </div>}
-        </div>;
-    }
+    const routeTypeHeader = routeTypes ? <div>GTFS route types: <b>{routeTypes}</b></div> : null;
+    if (!routeIds.length) return routeTypeHeader;
 
     const makePillProps = (r: RouteWithVariants) => ({
         route: r.index,
@@ -250,7 +199,9 @@ export function RouteList({ reportRegion, routeIds, routeTypes, gtfsStopIds, sho
     });
 
     const unresolvedPills = unresolvedIds.map(id =>
-        <span key={id} className="route-pill route-pill--loading">{id}</span>
+        <span key={id} className={cls('route-pill', loading ? 'route-pill--loading' : 'route-pill--skeleton')}>
+            {id}{!loading && ' (unavailable)'}
+        </span>
     );
 
     const grouped = new Map<string, preact.ComponentChildren[]>();
@@ -266,8 +217,6 @@ export function RouteList({ reportRegion, routeIds, routeTypes, gtfsStopIds, sho
         arr.push(...unresolvedPills);
     }
 
-    const allPills = [...routesWithVariants.map(r => <RoutePill key={r.index.routeId} {...makePillProps(r)} />), ...unresolvedPills];
-
     return (
         <div>
             {showRouteMap && routesWithVariants.length > 0 && <RoutesMap fullRoutes={fullRouteEntries} />}
@@ -281,7 +230,7 @@ export function RouteList({ reportRegion, routeIds, routeTypes, gtfsStopIds, sho
                 </div>
             ) : (
                 <div><b>Routes: </b>
-                    {allPills}
+                    {[...grouped.values()]}
                 </div>
             )}
         </div>

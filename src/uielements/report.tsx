@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { MapContext, SelectionContext, OsmMatchesOptionsContext } from "../app";
 import { loadSvgWithColors } from "../map/map";
 import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
@@ -65,15 +65,6 @@ export type Report = {
 
     gtfsTimeStamp: number;
 
-}
-
-type StopLocator = {
-    type: string
-    byteStart: number
-    byteEnd: number
-    lon: number
-    lat: number
-    subcategory: string
 }
 
 /**
@@ -278,49 +269,38 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
 
     const featureCollection = collections(showingOsmMatches);
 
-    // Range-fetch a single stop's detail object and turn it into a selection.
-    const selectStop = useCallback(async (loc: StopLocator, source: 'map-click' | 'url-hash') => {
-        const file = detailFileFor(loc.type);
+    const pendingStop = useRef<AbortController | null>(null);
+    // Navigation, closing the selection and unmounting can all supersede a pending click.
+    useLayoutEffect(() => () => pendingStop.current?.abort(), [hashSelection?.kind, hashSelection?.id, selectionSource]);
 
-        const res = await fetch(`${DATA_BASE_URL}/${reportRegion}/${file}`, {
-            headers: { Range: `bytes=${loc.byteStart}-${loc.byteEnd}` },
-        });
-        // detailFileFor falls back to the combined file for an unknown type, so a report
-        // that does not have one answers 404 — and the error body parses as nothing.
-        if (!res.ok) {
-            throw new Error(`${res.status} for ${file} ${loc.byteStart}-${loc.byteEnd}`);
-        }
-        const detail = JSON.parse(await res.text());
-
-        const feature = stringifyProperties({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: [loc.lon, loc.lat] },
-            properties: { ...detail, lon: loc.lon, lat: loc.lat },
-        });
-
-        updateSelection({ feature, datasetName: loc.subcategory, reportRegion, idTags }, source);
-    }, [reportRegion, idTags, updateSelection]);
-
-    // Both ways into a selection go through the index row rather than through the drawn
-    // marker. With osm matches on a marker stands at its anchor, which is usually the
-    // matched OSM feature itself — a panel measuring from there would report every matched
-    // stop as 0 m from the feature it should be judged against.
-    const selectRow = useCallback((row: IndexRow, source: 'map-click' | 'url-hash') => {
-        // The banner describes the attempt in progress, not every attempt since the
-        // region loaded; a stale one reads as if the report itself were broken.
+    // Use the feed coordinates even when the marker is drawn at its OSM anchor.
+    const selectRow = useCallback(async (row: IndexRow, source: 'map-click' | 'url-hash') => {
+        pendingStop.current?.abort();
+        const request = new AbortController();
+        pendingStop.current = request;
         setActionError(null);
-        selectStop({
-            type: row.type,
-            byteStart: row.byteStart,
-            byteEnd: row.byteEnd,
-            lon: row.lon,
-            lat: row.lat,
-            subcategory: row.code,
-        }, source).catch(e => {
+        try {
+            const file = detailFileFor(row.type);
+            const res = await fetch(`${DATA_BASE_URL}/${reportRegion}/${file}`, {
+                headers: { Range: `bytes=${row.byteStart}-${row.byteEnd}` },
+                signal: request.signal,
+            });
+            if (!res.ok) throw new Error(`${res.status} for ${file} ${row.byteStart}-${row.byteEnd}`);
+            const detail = await res.json();
+            if (request.signal.aborted) return;
+
+            const feature = stringifyProperties({
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: [row.lon, row.lat] },
+                properties: { ...detail, lon: row.lon, lat: row.lat },
+            });
+            updateSelection({ feature, datasetName: row.code, reportRegion, idTags }, source);
+        } catch (e) {
+            if (request.signal.aborted) return;
             console.error('Could not load stop detail', row.id, e);
-            setActionError(`Could not load the stop: ${e.message}`);
-        });
-    }, [selectStop]);
+            setActionError(`Could not load the stop: ${e instanceof Error ? e.message : e}`);
+        }
+    }, [reportRegion, idTags, updateSelection]);
 
     // An unmatched OSM feature has no stop behind it, so there is no index row to load and
     // no detail body to range-fetch. The panel is given the one thing it needs to do its job:
@@ -336,6 +316,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         const geometry = feature.geometry as GeoJSON.Point;
         const [lon, lat] = geometry.coordinates as [number, number];
 
+        pendingStop.current?.abort();
         setActionError(null);
         updateSelection({
             feature: stringifyProperties({
@@ -370,9 +351,11 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
         if (!hashSelection || hashSelection.kind !== 'stop' || rows.length === 0) return;
         const id = hashSelection.id;
 
-        if (selection?.feature.properties.gtfsStopId === id ||
-            (selection?.feature.properties.gtfsFeatures as { id: string }[])?.some?.(({ id: fid }) => fid === id)) {
-            return;
+        if (selection?.reportRegion === reportRegion) {
+            const { gtfsStopId, gtfsFeatures } = selection.feature.properties;
+            if (gtfsStopId === id) return;
+            const cluster: { id: string }[] | undefined = gtfsFeatures && JSON.parse(gtfsFeatures);
+            if (cluster?.some(f => f.id === id)) return;
         }
 
         const row = rowsById.get(id);
@@ -397,7 +380,7 @@ export function MatchReport({ reportRegion, reportData, feedRegion }: MatchRepor
     }, [hashSelection?.kind, hashSelection?.id, rowsById]);
 
     useEffect(() => {
-        if (map && selectionSource === 'url-hash' && selection) {
+        if (map && selectionSource === 'url-hash' && selection?.reportRegion === reportRegion) {
             // Where the marker is, not where the feed put the stop: with osm matches on the
             // two differ by up to 742 m on swiss-opendata, and the camera would land on empty
             // map beside a stop whose panel is open.
