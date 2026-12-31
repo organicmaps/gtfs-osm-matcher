@@ -5,7 +5,7 @@ import type { LayerControls } from './map/layers-controls';
 
 import './app.css'
 import { createMap } from './map/map';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { MatchReportSelector } from './uielements/report-selector';
 import { SelectionInfo } from './uielements/selection-info';
 import { MapTools } from './uielements/map-tools';
@@ -174,31 +174,27 @@ export function App() {
     setMapContextVal(createMap("map-view"));
   }, []);
 
-  useEffect(() => {
-    const reportRegion = selection?.reportRegion;
-
-    const clusterGtfsFeaturesStr = selection?.feature.properties?.gtfsFeatures;
-    const clusterGtfsFeatures = clusterGtfsFeaturesStr && JSON.parse(clusterGtfsFeaturesStr);
-
-    const id = selection?.feature.properties.gtfsStopId || clusterGtfsFeatures?.[0].id || selection?.feature.properties.id;
-
-    if (reportRegion) {
-      var hash = `#/match-report/${reportRegion}`;
-
-      if (id) {
-        // GTFS ids are free-form UTF-8 and do occur with spaces, '#' or '/': a '#'
-        // truncates the hash and parseSelectionHash's [^/]+ cuts at a slash.
-        const encoded = encodeURIComponent(id);
-        hash += `/selection/stop/${encoded}`;
-      }
-
-      window.location.hash = hash;
-    }
-  }, [selection]);
-
+  useLayoutEffect(() => {
+    // Replaying a restored selection can overwrite a newer browser navigation.
+    if (selectionSource !== 'map-click' || !selection?.reportRegion) return;
+    const { gtfsStopId, gtfsFeatures, id } = selection.feature.properties;
+    const cluster = gtfsFeatures && JSON.parse(gtfsFeatures);
+    const stopId = gtfsStopId || cluster?.[0]?.id || id;
+    const reportHash = `#/match-report/${selection.reportRegion}`;
+    window.location.hash = stopId ? `${reportHash}/selection/stop/${encodeURIComponent(stopId)}` : reportHash;
+  }, [selection, selectionSource]);
 
   const reportRegion = useHashRoute(parseUrlReportRegion);
   const hashSelection = useHashRoute(parseSelectionHash);
+
+  // Browser navigation can switch feeds without going through onReportSelect.
+  useLayoutEffect(() => {
+    if (selection && selection.reportRegion !== reportRegion) {
+      updateSelection(null);
+      updateSelectionSource('report-reset');
+      setActiveTab(tab => tab === 'selection' ? 'report' : tab);
+    }
+  }, [reportRegion]);
 
   // Browser navigation opens Routes once per URL selection. Explicit link clicks
   // also increment routeOpenVersion so the same URL can be opened again.

@@ -1,5 +1,6 @@
 import { DATA_BASE_URL } from "../config";
 import { memoFetch } from "./memoFetch";
+import type { StopMatch } from "./stopCoverage";
 
 /** One drawn shape of a route: a flat lat,lon,lat,lon… array and the stops it serves. */
 export type RouteVariant = {
@@ -10,7 +11,7 @@ export type RouteVariant = {
     dir?: number;
     inx: number;
     osm?: number;
-    stopMatch?: { status: 'matched' | 'partial' | 'unmatched'; matched: number; total: number; anchored?: number };
+    stopMatch?: StopMatch;
     osmStopIds?: Record<string, string[]>;
 };
 

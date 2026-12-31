@@ -63,6 +63,10 @@ export function ReportHelpOverlay({ onClose }: { onClose: () => void }) {
                         <li>no-match -
                             These are GTFS stops that were not matched to any OSM element.
                         </li>
+                        <li>no-public-service -
+                            Every scheduled call prohibits pickup and drop-off. Select the grey-red marker to see
+                            any OSM features matched by stop ID or code and excluded from passenger matching.
+                        </li>
                         <li>no-osm -
                             These are GTFS stops for which no OSM element of the appropriate type was found.
                         </li>

@@ -144,6 +144,8 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
     const [loading, setLoading] = useState(false);
 
     const name = properties?.['gtfsStopName'] || properties?.['name'];
+    // Older indexes group these stops under no-match and flag them only in the detail.
+    const noPublicService = datasetName === 'nps' || properties.noPublicService === true;
 
     //@ts-ignore
     const [lon, lat] = geometry?.coordinates || [];
@@ -205,7 +207,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
     const markersGtfs = gtfsFeatures.map((f: any, i: number) =>
         <HtmlMapMarker key={f.id} name={"gtfs " + letterCode(i)} lon={f.lon} lat={f.lat} />);
 
-    const matched = datasetName ? !['nom', 'nos'].includes(datasetName) : false;
+    const matched = !!datasetName && CATEGORIES[datasetName]?.group === 'matched';
     const osmPoints = useMemo(() => {
         if (!matched) return [];
         const features = parseJsonSafe<OsmFeatureRef[]>(properties['osmFeatures'], []);
@@ -214,13 +216,10 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             .map(f => ({ lon: f.lon!, lat: f.lat! }));
     }, [properties, matched]);
 
-    const matchInfo = datasetName ? CATEGORIES[datasetName] : null;
-    const strategies = strategiesOf(properties, datasetName);
+    const matchLabel = noPublicService ? 'No public service' : datasetName && CATEGORIES[datasetName]?.label;
+    const strategies = noPublicService ? [] : strategiesOf(properties, datasetName);
 
-    return (<div>
-        {/* No title here: DatasetHelp below prints the same string visibly. */}
-        <h2>{name}{matchInfo && <span className="match-type-tag">{matchInfo.label}</span>}</h2>
-
+    const matchDetails = noPublicService ? <NoPublicServiceInfo claims={properties.noPublicServiceClaims} /> : <>
         {strategies.length > 0 && <div className="match-strategies">
             {strategies.map(key => {
                 const s = STRATEGIES.find(s => s.key === key)!;
@@ -248,7 +247,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             flipped while a stop is open rather than by going back to the dataset list and
             losing your place; here the line above it says where this stop's marker would go,
             or why it would not move. It draws nothing when the report has no anchors. */}
-        <div className={'selection-view-options'}>
+        <div className="selection-view-options">
             <OsmMatchesSwitch />
         </div>
 
@@ -310,8 +309,12 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
         })()}
 
         <DatasetHelp datasetName={datasetName} />
-
         <MatchArrowLayer gtfsLon={lon} gtfsLat={lat} osmPoints={osmPoints} visible={matched} />
+    </>;
+
+    return (<div>
+        <h2>{name}{matchLabel && <span className="match-type-tag">{matchLabel}</span>}</h2>
+        {matchDetails}
 
         {gtfsFeatures.length === 1 && <div>
             <div>GTFS stop ID: <b>{properties.gtfsStopId}</b></div>
@@ -331,18 +334,36 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
             {markersGtfs}
         </div>}
 
-        <RouteList reportRegion={reportRegion} routeIds={routeIdList} routeTypes={routeTypes} gtfsStopIds={gtfsStopIds} showRouteMap={showRouteMap} />
+        <RouteList key={reportRegion} reportRegion={reportRegion} routeIds={routeIdList} routeTypes={routeTypes} gtfsStopIds={gtfsStopIds} showRouteMap={showRouteMap} />
 
-        <div className={"edit-actions"}>
-            <AddOsmStopController id={properties.gtfsStopId} code={properties.gtfsStopCode} routeTypes={routeTypes} {...{ name, idTags }} />
-        </div>
-
-        {loading && <div>Loading OSM data...</div>}
-
-        <OsmElements setLoading={setLoading} properties={properties} idTags={idTags} parentLonLat={[lon, lat]}
-            matched={matched} />
+        {!noPublicService && <>
+            <div className={"edit-actions"}>
+                <AddOsmStopController id={properties.gtfsStopId} code={properties.gtfsStopCode} routeTypes={routeTypes} {...{ name, idTags }} />
+            </div>
+            {loading && <div>Loading OSM data...</div>}
+            <OsmElements setLoading={setLoading} properties={properties} idTags={idTags} parentLonLat={[lon, lat]}
+                matched={matched} />
+        </>}
 
     </div>)
+}
+
+function NoPublicServiceInfo({ claims }: { claims?: string }) {
+    const evidence = parseJsonSafe<{ matchedTag: Record<string, string> } | null>(claims, null);
+    const matchedTags = Object.entries(evidence?.matchedTag ?? {});
+    return <>
+        <p>Every scheduled call prohibits both pickup and drop-off.</p>
+        {matchedTags.length > 0 ? <>
+            <h4>Matched by GTFS stop ID or code</h4>
+            <p>The matcher ignores this match for passenger service and keeps the stop at its GTFS position.</p>
+            <ul>
+                {matchedTags.map(([id, tag]) => <li key={id}>
+                    <a href={osmFeatureUrl(id)} target="_blank" rel="noopener noreferrer">{id}</a>{' '}
+                    <code style={{ whiteSpace: 'break-spaces', overflowWrap: 'anywhere' }}>{tag}</code>
+                </li>)}
+            </ul>
+        </> : <p>No OSM feature matched by GTFS stop ID or code.</p>}
+    </>;
 }
 
 /**
