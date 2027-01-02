@@ -26,6 +26,8 @@ import { MatchArrowLayer } from "./match-arrow";
 
 type LonLatOrNull = [number, number] | [null, null];
 
+type StationRoleWarning = { area: string, station: string, role: string };
+
 type OsmFeatureRef = {
     id: string;
     tags: OSMElementTags;
@@ -218,6 +220,7 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
 
     const matchLabel = noPublicService ? 'No public service' : datasetName && CATEGORIES[datasetName]?.label;
     const strategies = noPublicService ? [] : strategiesOf(properties, datasetName);
+    const roleWarnings = parseJsonSafe<StationRoleWarning[]>(properties.stationRoleWarnings, []);
 
     const matchDetails = noPublicService ? <NoPublicServiceInfo claims={properties.noPublicServiceClaims} /> : <>
         {strategies.length > 0 && <div className="match-strategies">
@@ -226,6 +229,15 @@ function MatchInfo({ datasetName, properties, geometry, idTags, reportRegion, sh
                 return <span className="match-type-tag" key={key} title={s.help}>{s.label}</span>;
             })}
         </div>}
+
+        {roleWarnings.map(({ area, station, role }) =>
+            <div className="station-role-warning" key={area + '/' + station}>
+                <b>Check the OSM member role.</b>{' '}
+                Stop area <a href={osmFeatureUrl(area)} target="_blank" rel="noopener noreferrer">{area}</a>{' '}
+                lists station <a href={osmFeatureUrl(station)} target="_blank" rel="noopener noreferrer">{station}</a>{' '}
+                with role <code>{role}</code>. Check whether the member represents the station or a vehicle stop.
+            </div>
+        )}
 
         {/* Where the IR writes this stop, and why it writes it at its own coordinates when it
             does. The osm-matches view moves a stop's marker onto its anchor, so a marker
