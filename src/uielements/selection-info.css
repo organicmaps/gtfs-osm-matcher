@@ -147,3 +147,13 @@ span.loading-indicator {
 .anchor-verdict.not-anchored {
     color: #6b7280;
 }
+
+.station-role-warning {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-left: 3px solid #ba6a00;
+    background: #fff3d6;
+    color: #553607;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
